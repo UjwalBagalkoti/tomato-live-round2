@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomato Live · Delivery monitor</title>
+<style>
+:root{color-scheme:light;--ink:#202b27;--muted:#64726b;--paper:#f4f5ef;--card:#fff;--line:#dce3db;--green:#176849;--soft:#e4f2e8;--orange:#c5532b}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}header{background:#183c30;color:#fff;padding:17px max(24px,calc((100% - 1180px)/2));display:flex;align-items:center;gap:12px}header strong{font-size:20px;letter-spacing:-.04em}header span{color:#b9d9c7;font-size:12px;letter-spacing:.12em;text-transform:uppercase}.mark{width:33px;height:33px;border-radius:11px;background:#ec784b;display:grid;place-items:center;font-weight:800}main{max-width:1180px;margin:auto;padding:30px 24px 50px}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.055em}h2{font-size:19px;letter-spacing:-.025em}.intro{color:var(--muted);margin:8px 0 22px}.controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}button,input{font:inherit;border-radius:10px}button{cursor:pointer;border:1px solid var(--line);padding:10px 15px;background:#fff;color:var(--ink);font-weight:650}button.primary{background:var(--green);color:white;border-color:var(--green)}button:disabled{opacity:.55;cursor:default}input{min-width:160px;padding:10px 12px;border:1px solid #b9c7bb;flex:1;max-width:340px}.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,1fr);gap:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 4px 14px #23392b08}.stack{display:grid;gap:18px;align-content:start}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.badge{border-radius:99px;background:var(--soft);color:var(--green);padding:4px 10px;font-size:12px;font-weight:700}.badge.idle{background:#edf0ed;color:var(--muted)}.map{border-radius:12px;overflow:hidden;background:#e9eee4;border:1px solid #d7e1d5}.map svg{width:100%;display:block}.caption,.muted{font-size:12px;color:var(--muted)}.caption{margin-top:8px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}.metric{border:1px solid var(--line);border-radius:11px;padding:11px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:19px;overflow-wrap:anywhere}.steps{display:grid;gap:0;list-style:none;padding:0;margin:0}.steps li{display:flex;align-items:center;gap:11px;padding:7px 0;color:var(--muted)}.dot{width:12px;height:12px;border:2px solid #c5d0c6;border-radius:50%;flex:none}.steps .done{color:var(--green);font-weight:650}.steps .done .dot{background:var(--green);border-color:var(--green)}.steps .current .dot{box-shadow:0 0 0 4px #d9ecdc}.log{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}.log li{border-top:1px solid var(--line);padding:8px 0;font-size:13px}.log time{color:var(--muted);margin-right:8px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.answer{padding:12px;background:var(--soft);border-radius:10px;min-height:45px;color:#234d37}.error{color:#a2301f;margin-bottom:12px}.foot{margin-top:18px;color:var(--muted);font-size:12px}button:focus-visible,input:focus-visible{outline:3px solid #7bbd98;outline-offset:2px}@media(max-width:760px){.layout{grid-template-columns:1fr}.card{padding:15px}.metrics{grid-template-columns:1fr 1fr}main{padding:22px 14px}.controls input{max-width:none}}
+</style>
+<style>
+#riderMarker{transition:transform 1.2s ease-in-out;pointer-events:none}
+.layout{align-items:start}
+.details{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;overflow-wrap:anywhere}
+.danger{color:#a2301f;border-color:#dcb7ad}
+dialog{border:1px solid var(--line);border-radius:16px;padding:22px;max-width:min(420px,90vw);color:var(--ink)}
+dialog::backdrop{background:#183c3066}
+@media(prefers-reduced-motion:reduce){#riderMarker{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="mark">T</div><strong>Tomato Live</strong><span>Operations console</span></header>
+<main>
+<h1>Delivery monitor</h1>
+<p class="intro">Watch a local order move from dispatch to delivery through the live event stream.</p>
+<div class="controls"><button class="primary" id="start">Start demo delivery</button><input id="orderInput" aria-label="Order ID" placeholder="Or enter an order ID"><button id="follow">Follow order</button></div>
+<p id="error" class="error" role="alert" hidden></p>
+<div class="layout">
+<section class="card">
+<div class="head"><h2>Live route</h2><span id="connection" class="badge idle" role="status">Disconnected</span></div>
+<div class="map"><svg id="route" viewBox="0 0 640 360" role="img" aria-label="Schematic delivery route">
+<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#d4dfd1" stroke-width="1"/></pattern></defs>
+<rect width="640" height="360" fill="#e9eee4"/><rect width="640" height="360" fill="url(#grid)"/>
+<g stroke="#f7f8f1" stroke-width="13" fill="none"><path d="M-20 104L660 200"/><path d="M110 -20L260 380"/><path d="M460 -20L380 380"/><path d="M-10 290L650 245"/></g>
+<g id="markers"></g><g id="riderMarker" visibility="hidden"><circle r="10" fill="#244e9a" stroke="#fff" stroke-width="3"/><text id="riderLabel" x="13" y="-11" fill="#244e9a" font-size="14" font-weight="700">Rider</text></g><text id="emptyMap" x="320" y="180" text-anchor="middle" fill="#64726b" font-size="15">Start or follow an order to view its route</text>
+</svg></div>
+<p class="caption">Schematic route based on reported coordinates. Roads are illustrative.</p>
+<p class="caption" id="locationState">No rider location yet.</p>
+<div class="metrics"><div class="metric"><span>Status</span><strong id="status">—</strong></div><div class="metric"><span>Estimated time</span><strong id="eta">—</strong></div><div class="metric"><span>Rider</span><strong id="rider">—</strong></div></div>
+</section>
+<div class="stack">
+<section class="card"><div class="head"><h2>Order progress</h2></div><ol id="steps" class="steps"></ol>
+<div class="details"><p class="muted">Order ID</p><p id="activeId">—</p><p class="muted" id="updated">No updates yet</p>
+<div class="actions"><button id="cancel" class="danger" disabled>Cancel order</button></div></div></section>
+<section class="card"><h2>Support tools</h2><p class="muted">Answers use the current order and tracking records.</p><div class="actions"><button data-question="Where is my order?">Where is it?</button><button data-question="Why is my order late?">Why the delay?</button><button data-question="What is the ETA?">ETA</button><button data-question="Is my order paid?">Payment</button></div>
+<form id="supportForm"><label class="muted" for="question">Ask about this order</label><div class="actions"><input id="question" maxlength="1000" required placeholder="Type a question"><button>Ask</button></div></form>
+<p class="answer" id="answer" aria-live="polite">Follow an order to ask a question.</p></section>
+</div>
+<section class="card"><div class="head"><h2>Event log</h2></div><ul id="log" class="log"><li>Waiting for an order.</li></ul></section>
+<section class="card"><div class="head"><h2>Delivery summary</h2></div>
+<p class="muted">Recorded milestones and timings for this order.</p>
+<div class="metrics"><div class="metric"><span>Dispatch wait</span><strong id="dispatchTime">—</strong></div>
+<div class="metric"><span>Delivery time</span><strong id="deliveryTime">—</strong></div>
+<div class="metric"><span>Location updates</span><strong id="locationCount">—</strong></div></div>
+<ol id="history" class="steps details"><li>Follow an order to view its history.</li></ol></section>
+<section class="card"><div class="head"><h2>Event replay</h2></div>
+<p class="muted">Inspect a snapshot of recorded events without interrupting live tracking. Playback advances one event every 0.8 seconds.</p>
+<div class="actions"><button id="loadReplay" disabled>Load replay</button><button id="playReplay" disabled>Play</button></div>
+<label class="muted" for="replayPosition">Recorded event</label>
+<input id="replayPosition" type="range" min="0" max="0" value="0" disabled style="width:100%;max-width:none">
+<p class="answer" id="replayDetails">Follow an order, then load its replay.</p>
+<p class="muted" id="replayNotice" role="status"></p>
+</section>
+</div>
+<p class="foot">Local demonstration · Simulated payment and rider movement · ETA assumes 20 km/h</p>
+</main>
+<dialog id="cancelDialog" aria-labelledby="cancelTitle">
+<h2 id="cancelTitle">Cancel this order?</h2>
+<p class="intro">This ends the local delivery and releases any pending offer.</p>
+<div class="actions"><button id="keepOrder">Keep order</button><button id="confirmCancel" class="danger">Confirm cancellation</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
+const stages=['PLACED','ACCEPTED','READY','PICKED_UP','DELIVERED'];
+let stream=null, order=null, current=null, followRequest=0, cancelId=null, reconnects=0;
+let replayEvents=[], replayTimer=null, replayRequest=0;
+function svg(tag,attrs,text){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);if(text)el.textContent=text;return el}
+function steps(status){
+  const i=stages.indexOf(status);
+  $('steps').replaceChildren();
+  for(let n=0;n<stages.length;n++){
+    const li=document.createElement('li');li.className=n<=i?'done':'';
+    if(n===i){li.classList.add('current');li.setAttribute('aria-current','step')}
+    const dot=document.createElement('span');dot.className='dot';
+    li.append(dot,document.createTextNode(stages[n].replace('_',' ')));$('steps').append(li);
+  }
+  if(status==='CANCELLED'){const li=document.createElement('li');li.textContent='CANCELLED';$('steps').append(li)}
+}
+function map(data){
+  const group=$('markers'), rider=$('riderMarker');
+  group.replaceChildren();
+  if(!order)return;
+  const points=[['Pickup',order.pickup,'#176849'],['Dropoff',order.dropoff,'#c5532b']];
+  const origin=order.pickup, cos=Math.cos(origin.lat*Math.PI/180);
+  const dx=p=>((((p.lng-origin.lng+540)%360)-180)*cos);
+  const dy=p=>p.lat-origin.lat;
+  const endX=dx(order.dropoff),endY=dy(order.dropoff);
+  const scale=Math.min(480/Math.max(Math.abs(endX),0.0001),220/Math.max(Math.abs(endY),0.0001));
+  const xy=p=>[320+(dx(p)-endX/2)*scale,180-(dy(p)-endY/2)*scale];
+  const a=xy(origin),b=xy(order.dropoff);
+  group.append(svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#52735c','stroke-width':3,'stroke-dasharray':'7 7'}));
+  for(const [name,p,color] of points){
+    const [x,y]=xy(p);
+    group.append(svg('circle',{cx:x,cy:y,r:9,fill:color,stroke:'#fff','stroke-width':3}));
+    group.append(svg('text',{x:x+13,y:y-11,fill:color,'font-size':14,'font-weight':700},name));
+  }
+  if(data.location){
+    const [x,y]=xy(data.location);
+    const nearPoint=Math.min(Math.hypot(x-a[0],y-a[1]),Math.hypot(x-b[0],y-b[1]))<48;
+    rider.setAttribute('visibility',data.location.final&&nearPoint?'hidden':'visible');
+    $('riderLabel').setAttribute('visibility',nearPoint?'hidden':'visible');
+    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+    rider.style.transition=data.location.final?'none':'';
+    rider.style.transform='translate('+clamp(x,12,560)+'px,'+clamp(y,20,345)+'px)';
+  }else rider.setAttribute('visibility','hidden');
+}
+function log(kind,status){const li=document.createElement('li'),t=document.createElement('time');t.textContent=new Date().toLocaleTimeString();li.append(t,document.createTextNode(kind+' · '+status));$('log').prepend(li);while($('log').children.length>40)$('log').lastChild.remove()}
+function render(data,kind){
+  current=data;
+  $('status').textContent=data.status.replace('_',' ');
+  $('eta').textContent=data.eta_minutes==null?'—':data.eta_minutes+' min';
+  $('rider').textContent=data.rider_id?data.rider_id.slice(0,8):'—';
+  const location=data.location;
+  $('locationState').textContent=location
+    ? (location.final?'Final recorded rider location':location.online?'Recent rider location':'Rider location is stale')+' · '+new Date(location.seen_at*1000).toLocaleTimeString()
+    : 'No rider location yet.';
+  $('updated').textContent='Updated '+new Date().toLocaleTimeString();
+  $('cancel').disabled=!['PLACED','ACCEPTED','READY'].includes(data.status);
+  steps(data.status);map(data);log(kind,data.status);
+}
+function fail(message){$('error').hidden=false;$('error').textContent=message}
+function stopReplay(){
+  if(replayTimer!==null){clearInterval(replayTimer);replayTimer=null}
+  $('playReplay').textContent='Play';
+}
+function showReplay(index){
+  if(!replayEvents.length)return;
+  const i=Math.max(0,Math.min(replayEvents.length-1,Number(index)));
+  const event=replayEvents[i],data=event.data;
+  $('replayPosition').value=i;
+  const time=new Date(event.at*1000).toLocaleTimeString();
+  const position=data.location?' · '+data.location.lat.toFixed(4)+', '+data.location.lng.toFixed(4):'';
+  $('replayDetails').textContent=(i+1)+' / '+replayEvents.length+' · '+time+' · '+event.kind+' · '+data.status+position;
+}
+async function loadReplay(){
+  if(!order)return;
+  const id=order.id,request=++replayRequest,events=[];
+  stopReplay();$('loadReplay').disabled=true;$('playReplay').disabled=true;
+  $('replayPosition').disabled=true;$('replayDetails').textContent='Loading recorded events…';
+  $('replayNotice').textContent='';
+  try{
+    let after=0,through=null,more=true;
+    while(more&&events.length<2000){
+      const cursor=through===null?'':'&through='+through;
+      const response=await fetch('/api/orders/'+encodeURIComponent(id)+'/history?after='+after+'&limit=200'+cursor);
+      if(!response.ok)throw Error('Replay unavailable');
+      const page=await response.json();
+      if(request!==replayRequest||!order||order.id!==id)return;
+      if(through!==null&&page.through!==through)throw Error('Replay snapshot changed');
+      through=page.through;
+      events.push(...page.events);
+      if(page.has_more&&page.next_after<=after)throw Error('Replay cursor did not advance');
+      after=page.next_after;more=page.has_more;
+    }
+    replayEvents=events;
+    if(!events.length){$('replayDetails').textContent='No recorded events.';return}
+    $('replayPosition').max=events.length-1;$('replayPosition').disabled=false;
+    $('playReplay').disabled=false;showReplay(0);
+    if(more)$('replayNotice').textContent='Replay is limited to the first 2,000 events.';
+  }catch(e){if(request===replayRequest)$('replayDetails').textContent=e.message}
+  finally{if(request===replayRequest)$('loadReplay').disabled=false}
+}
+$('loadReplay').onclick=loadReplay;
+$('replayPosition').oninput=()=>{stopReplay();showReplay($('replayPosition').value)};
+$('playReplay').onclick=()=>{
+  if(replayTimer!==null){stopReplay();return}
+  if(!replayEvents.length)return;
+  if(Number($('replayPosition').value)>=replayEvents.length-1)showReplay(0);
+  $('playReplay').textContent='Pause';
+  replayTimer=setInterval(()=>{
+    const next=Number($('replayPosition').value)+1;
+    if(next>=replayEvents.length){stopReplay();return}
+    showReplay(next);
+  },800);
+};
+let timelineRequest=0,timelineTimer=null;
+function scheduleTimeline(id,immediate){
+  if(immediate){
+    if(timelineTimer!==null){clearTimeout(timelineTimer);timelineTimer=null}
+    refreshTimeline(id);
+  }else if(timelineTimer===null){
+    timelineTimer=setTimeout(()=>{
+      timelineTimer=null;
+      if(order&&order.id===id)refreshTimeline(id);
+    },1000);
+  }
+}
+async function refreshTimeline(id){
+  const request=++timelineRequest;
+  try{
+    const response=await fetch('/api/orders/'+encodeURIComponent(id)+'/timeline');
+    if(!response.ok)throw Error('Summary unavailable');
+    const data=await response.json();
+    if(request!==timelineRequest||!order||order.id!==id)return;
+    const duration=value=>value==null?'—':value+' s';
+    $('dispatchTime').textContent=duration(data.dispatch_seconds);
+    $('deliveryTime').textContent=duration(data.delivery_seconds);
+    $('locationCount').textContent=data.location_updates;
+    $('history').replaceChildren();
+    for(const item of data.milestones){
+      const li=document.createElement('li'),time=document.createElement('time');
+      time.className='muted';time.textContent=new Date(item.at*1000).toLocaleTimeString();
+      li.append(time,document.createTextNode(item.milestone.replaceAll('_',' ')));
+      $('history').append(li);
+    }
+  }catch(e){
+    if(request===timelineRequest&&order&&order.id===id)$('history').textContent='Summary unavailable.';
+  }
+}
+async function follow(id){
+  if(!id)throw Error('Enter an order ID first');
+  const request=++followRequest;
+  $('error').hidden=true;
+  const response=await fetch('/api/orders/'+encodeURIComponent(id));
+  if(!response.ok)throw Error('Order could not be loaded');
+  const loaded=await response.json();
+  if(request!==followRequest)return;
+  if(stream)stream.close();
+  order=loaded;
+  ++timelineRequest;
+  if(timelineTimer!==null){clearTimeout(timelineTimer);timelineTimer=null}
+  ++replayRequest;stopReplay();replayEvents=[];
+  $('loadReplay').disabled=false;$('playReplay').disabled=true;$('replayPosition').disabled=true;
+  $('replayPosition').max=0;$('replayPosition').value=0;
+  $('replayDetails').textContent='Load the recorded events for this order.';
+  $('replayNotice').textContent='';
+  $('dispatchTime').textContent=$('deliveryTime').textContent=$('locationCount').textContent='—';
+  $('history').textContent='Loading milestones…';
+  reconnects=0;
+  $('activeId').textContent=id;
+  try{const url=new URL(location.href);url.searchParams.set('order',id);history.replaceState(null,'',url)}catch(e){}
+  $('emptyMap').style.display='none';$('orderInput').value=id;
+  $('log').replaceChildren();$('answer').textContent='Choose a question to inspect the recorded state.';
+  $('connection').textContent='Connecting';$('connection').className='badge idle';
+  render({status:order.status,rider_id:order.rider_id,location:null,eta_minutes:null},'Order loaded');
+  const source=new EventSource('/api/orders/'+encodeURIComponent(id)+'/track');
+  stream=source;
+  for(const kind of ['snapshot','status','assigned','location'])source.addEventListener(kind,e=>{
+    if(stream!==source)return;
+    const data=JSON.parse(e.data);
+    render(data,kind);
+    scheduleTimeline(id,kind!=='location');
+    const finished=['DELIVERED','CANCELLED'].includes(data.status);
+    $('connection').textContent=finished?'Finished':'Live';$('connection').className='badge';
+    if(finished)source.close();
+  });
+  source.onerror=()=>{
+    if(stream!==source)return;
+    reconnects++;
+    $('connection').textContent='Reconnecting ('+reconnects+')';$('connection').className='badge idle';
+  };
+}
+$('start').onclick=async()=>{ $('start').disabled=true;try{const r=await fetch('/api/demo/start',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Could not start demo');await follow((await r.json()).order_id)}catch(e){fail(e.message)}finally{$('start').disabled=false}};
+$('follow').onclick=async()=>{try{await follow($('orderInput').value.trim())}catch(e){fail(e.message)}};
+let supportRequest=0;
+async function askSupport(question){
+  if(!order){fail('Start or follow an order first.');return}
+  const id=order.id,request=++supportRequest;
+  $('answer').textContent='Checking the order records…';
+  try{
+    const r=await fetch('/api/support/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_id:id,question})});
+    if(!r.ok)throw Error('Support request failed');
+    const data=await r.json();
+    if(request===supportRequest&&order&&order.id===id)$('answer').textContent=data.answer;
+  }catch(e){if(request===supportRequest&&order&&order.id===id)$('answer').textContent=e.message}
+}
+for(const button of document.querySelectorAll('[data-question]'))button.onclick=()=>askSupport(button.dataset.question);
+$('supportForm').onsubmit=e=>{e.preventDefault();askSupport($('question').value.trim())};
+$('cancel').onclick=()=>{
+  if(!order||$('cancel').disabled)return;
+  cancelId=order.id;
+  $('cancelDialog').showModal();
+};
+$('keepOrder').onclick=()=>$('cancelDialog').close();
+$('confirmCancel').onclick=async()=>{
+  const id=cancelId;
+  $('cancelDialog').close();
+  if(!id)return;
+  $('cancel').disabled=true;
+  try{
+    const response=await fetch('/api/orders/'+encodeURIComponent(id)+'/status',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'CANCELLED'})});
+    if(!response.ok)throw Error('Order could not be cancelled. It may have already progressed.');
+    if(order&&order.id===id)await follow(id);
+  }catch(e){fail(e.message);if(current&&order&&order.id===id)$('cancel').disabled=!['PLACED','ACCEPTED','READY'].includes(current.status)}
+};
+steps('');
+const initialOrder=new URL(location.href).searchParams.get('order');
+if(initialOrder)follow(initialOrder).catch(e=>fail(e.message));
+</script>
+</body>
+</html>
