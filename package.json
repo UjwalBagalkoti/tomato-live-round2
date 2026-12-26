@@ -1,0 +1,13 @@
+{
+  "name": "tomato-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Tomato Live browser checks",
+  "scripts": {
+    "test": "node --test tests/dashboard.test.cjs",
+    "test:e2e": "node tests/browser.e2e.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
